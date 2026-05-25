@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meriçko Pikaçu Oyunu</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #000;
+      font-family: Arial, sans-serif;
+      color: white;
+      user-select: none;
+    }
+    canvas { display: block; }
+    #ui {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-weight: bold;
+      z-index: 2;
+      text-shadow: 0 2px 10px black;
+    }
+    #message {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.13);
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 12px 18px;
+      border-radius: 999px;
+      max-width: 92vw;
+      text-align: center;
+      z-index: 2;
+      backdrop-filter: blur(8px);
+      text-shadow: 0 2px 10px black;
+    }
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: rgba(0,0,0,0.9);
+      z-index: 10;
+      padding: 24px;
+      text-align: center;
+    }
+    .hidden { display: none !important; }
+    h1 { margin: 0 0 10px; font-size: clamp(30px, 6vw, 60px); }
+    p { max-width: 650px; line-height: 1.5; opacity: .9; }
+    input, select, button {
+      margin-top: 12px;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 999px;
+      font-size: 17px;
+      font-weight: bold;
+    }
+    input, select {
+      min-width: 260px;
+      text-align: center;
+    }
+    button {
+      cursor: pointer;
+      background: white;
+      color: black;
+      box-shadow: 0 8px 30px rgba(255,255,255,0.2);
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 12px;
+      max-width: 820px;
+    }
+    .choice {
+      width: 140px;
+      height: 130px;
+      border-radius: 24px;
+      border: 2px solid rgba(255,255,255,.25);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      background: rgba(255,255,255,.1);
+      cursor: pointer;
+      font-weight: bold;
+      line-height: 1.4;
+    }
+    .choice:hover { background: rgba(255,255,255,.22); transform: scale(1.03); }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="ui">
+    <div>
+      <div>Trainer: <span id="trainerText">Meriç</span></div>
+      <div>Bölüm: <span id="levelText">Karanlık Orman</span></div>
+      <div>Mod: <span id="modeText">Başlangıç</span></div>
+    </div>
+    <div>
+      <div>Top: <span id="ballsText">8</span></div>
+      <div>Can: <span id="hpText">3</span></div>
+      <div>Skor: <span id="scoreText">0</span></div>
+    </div>
+  </div>
+
+  <div id="message">Hoş geldin Meriçko!</div>
+
+  <div id="trainerScreen" class="screen">
+    <h1>⚡ Hoş geldin Meriçko ⚡</h1>
+    <p>Oyuna başla, bölümünü seç ve Pikaçu’yu yakala!</p>
+    <input id="trainerName" placeholder="Trainer adı" value="Meriç" />
+    <select id="levelSelect">
+      <option value="forest">Karanlık Orman</option>
+      <option value="cave">Şimşekli Mağara</option>
+      <option value="roof">Şehir Çatısı</option>
+    </select>
+    <button onclick="startAdventure()">Oyuna Başla</button>
+  </div>
+
+  <div id="miniSelectScreen" class="screen hidden">
+    <h1>Mini Game Ekranı</h1>
+    <p id="miniText">Top atma ana oyun. Buradan ekstra mini game seçebilirsin.</p>
+    <div class="row">
+      <div class="choice" onclick="startMiniGame('throw')">🔴<br>Top Atma<br><small>Ana oyun</small></div>
+      <div class="choice" onclick="startMiniGame('dodge')">⚡<br>Yıldırımdan Kaç</div>
+      <div class="choice" onclick="startMiniGame('choose')">🎯<br>Doğru Topu Seç</div>
+      <div class="choice" onclick="startMiniGame('memory')">📦<br>Hafıza Oyunu</div>
+      <div class="choice" onclick="startMiniGame('reaction')">✨<br>Işığı Yakala</div>
+      <div class="choice" onclick="startMiniGame('shadow')">🔦<br>Gölgeyi Bul</div>
+      <div class="choice" onclick="startMiniGame('collect')">⭐<br>Yıldız Topla</div>
+    </div>
+  </div>
+
+  <div id="endScreen" class="screen hidden">
+    <h1 id="endTitle">Sonuç</h1>
+    <p id="endText">Oyun bitti.</p>
+    <button onclick="restartGame()">Tekrar Oyna</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const trainerText = document.getElementById('trainerText');
+    const levelText = document.getElementById('levelText');
+    const modeText = document.getElementById('modeText');
+    const ballsText = document.getElementById('ballsText');
+    const hpText = document.getElementById('hpText');
+    const scoreText = document.getElementById('scoreText');
+    const message = document.getElementById('message');
+
+    let W, H;
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let trainer = 'Meriç';
+    let level = 'forest';
+    let levelName = 'Karanlık Orman';
+    let mode = 'menu';
+    let balls = 8;
+    let hp = 3;
+    let score = 0;
+    let gameOn = false;
+    let timer = 0;
+    let captureMeter = 0;
+    let captureDir = 1;
+    let pikachuBox = 0;
+    let showPikachuBox = false;
+    let thunder = [];
+    let stars = [];
+
+    const player = { x: 100, y: 100, r: 22, speed: 7 };
+    const keys = {};
+    const pika = { x: 400, y: 240, r: 34, vx: 2.2, vy: 1.7, glow: 0 };
+    const ball = { x: 95, y: 500, r: 18, vx: 0, vy: 0, thrown: false };
+    const drag = { active: false, x: 0, y: 0 };
+
+    function startAdventure() {
+      trainer = document.getElementById('trainerName').value.trim() || 'Meriç';
+      level = document.getElementById('levelSelect').value;
+      levelName = level === 'forest' ? 'Karanlık Orman' : level === 'cave' ? 'Şimşekli Mağara' : 'Şehir Çatısı';
+      trainerText.textContent = trainer;
+      levelText.textContent = levelName;
+      document.getElementById('trainerScreen').classList.add('hidden');
+      openMiniMenu();
+      gameOn = true;
+    }
+
+    function restartGame() {
+      balls = 8;
+      hp = 3;
+      score = 0;
+      document.getElementById('endScreen').classList.add('hidden');
+      document.getElementById('trainerScreen').classList.remove('hidden');
+      mode = 'menu';
+      gameOn = false;
+      updateUI();
+      message.textContent = 'Hoş geldin Meriçko!';
+    }
+
+    function openMiniMenu() {
+      document.getElementById('miniSelectScreen').classList.remove('hidden');
+      mode = 'menu';
+      modeText.textContent = 'Mini Game Ekranı';
+      message.textContent = 'Mini game seç. Top atma ana oyun, diğerleri ekstra mücadele!';
+    }
+
+    function startMiniGame(type) {
+      document.getElementById('miniSelectScreen').classList.add('hidden');
+      mode = type;
+      timer = 0;
+      ball.thrown = false;
+      ball.x = 95;
+      ball.y = H - 85;
+      ball.vx = 0;
+      ball.vy = 0;
+      player.x = W / 2;
+      player.y = H - 90;
+      thunder = [];
+      stars = [];
+      resetPika();
+
+      if (type === 'throw') {
+        modeText.textContent = 'Top Atma';
+        message.textContent = 'Poké Ball’u mouse ile çek, bırak ve Pikaçu’ya denk getir!';
+      }
+      if (type === 'dodge') {
+        modeText.textContent = 'Yıldırımdan Kaç';
+        message.textContent = 'Ok tuşları veya WASD ile yıldırımlardan kaç! 12 saniye dayan.';
+      }
+      if (type === 'choose') {
+        modeText.textContent = 'Doğru Topu Seç';
+        captureMeter = 0;
+        captureDir = 1;
+        message.textContent = 'Yeşil alandayken BOŞLUK tuşuna bas.';
+      }
+      if (type === 'memory') {
+        modeText.textContent = 'Hafıza Oyunu';
+        pikachuBox = Math.floor(Math.random() * 3);
+        showPikachuBox = true;
+        message.textContent = 'Pikaçu hangi kutuda? 2 saniye izle, sonra doğru kutuya tıkla!';
+      }
+      if (type === 'reaction') {
+        modeText.textContent = 'Işığı Yakala';
+        captureMeter = Math.random();
+        captureDir = 1;
+        message.textContent = 'Pikaçu ışık saçınca hemen BOŞLUK tuşuna bas!';
+      }
+      if (type === 'shadow') {
+        modeText.textContent = 'Gölgeyi Bul';
+        pika.x = Math.random() * (W - 160) + 80;
+        pika.y = Math.random() * (H - 240) + 130;
+        message.textContent = 'Karanlıkta Pikaçu’nun gölgesini bulup tıkla!';
+      }
+      if (type === 'collect') {
+        modeText.textContent = 'Yıldız Topla';
+        message.textContent = 'WASD veya ok tuşlarıyla 8 yıldız topla!';
+        for (let i = 0; i < 8; i++) {
+          stars.push({ x: Math.random() * (W - 120) + 60, y: Math.random() * (H - 220) + 120, got: false });
+        }
+      }
+    }
+
+    function endGame(win) {
+      gameOn = false;
+      document.getElementById('endScreen').classList.remove('hidden');
+      document.getElementById('endTitle').textContent = win ? '🎉 Pikaçu Yakalandı!' : '😮 Oyun Bitti!';
+      document.getElementById('endText').textContent = win
+        ? trainer + ' efsane trainer oldu! Skor: ' + score
+        : 'Tekrar dene kanka. Skor: ' + score;
+    }
+
+    function miniSuccess(points) {
+      score += points;
+      message.textContent = 'Başardın! Skor kazandın.';
+      if (score >= 300) return setTimeout(() => endGame(true), 500);
+      setTimeout(openMiniMenu, 800);
+    }
+
+    function miniFail(text) {
+      hp--;
+      balls = Math.max(0, balls - 1);
+      message.textContent = text;
+      if (hp <= 0 || balls <= 0) setTimeout(() => endGame(false), 700);
+      else setTimeout(openMiniMenu, 900);
+    }
+
+    function resetPika() {
+      pika.x = Math.random() * (W * .5) + W * .35;
+      pika.y = Math.random() * (H * .45) + H * .18;
+      pika.vx = (Math.random() > .5 ? 1 : -1) * (1.8 + Math.random() * 2.2);
+      pika.vy = (Math.random() > .5 ? 1 : -1) * (1.4 + Math.random() * 1.8);
+    }
+
+    function updateUI() {
+      ballsText.textContent = balls;
+      hpText.textContent = hp;
+      scoreText.textContent = score;
+    }
+
+    function drawBackground() {
+      const bg = ctx.createRadialGradient(W/2, H/2, 20, W/2, H/2, Math.max(W,H));
+      if (level === 'forest') {
+        bg.addColorStop(0, '#102016'); bg.addColorStop(1, '#000');
+      } else if (level === 'cave') {
+        bg.addColorStop(0, '#17112a'); bg.addColorStop(1, '#000');
+      } else {
+        bg.addColorStop(0, '#101827'); bg.addColorStop(1, '#000');
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(0,0,W,H);
+
+      ctx.fillStyle = 'rgba(255,255,255,.35)';
+      for (let i = 0; i < 70; i++) {
+        const x = (i * 173) % W;
+        const y = (i * 91) % H;
+        ctx.fillRect(x, y, 1.5, 1.5);
+      }
+    }
+
+    function drawPika() {
+      pika.glow += .08;
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,225,0,.95)';
+      ctx.shadowBlur = 24 + Math.sin(pika.glow) * 8;
+      ctx.fillStyle = '#ffd92e';
+      ctx.beginPath(); ctx.arc(pika.x, pika.y, pika.r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(pika.x - 22, pika.y - 24); ctx.lineTo(pika.x - 40, pika.y - 68); ctx.lineTo(pika.x - 7, pika.y - 38); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(pika.x + 22, pika.y - 24); ctx.lineTo(pika.x + 40, pika.y - 68); ctx.lineTo(pika.x + 7, pika.y - 38); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.arc(pika.x - 12, pika.y - 7, 4, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(pika.x + 12, pika.y - 7, 4, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(pika.x - 21, pika.y + 8, 7, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(pika.x + 21, pika.y + 8, 7, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+
+    function updatePika() {
+      pika.x += pika.vx;
+      pika.y += pika.vy;
+      if (pika.x < 80 || pika.x > W - 70) pika.vx *= -1;
+      if (pika.y < 100 || pika.y > H - 120) pika.vy *= -1;
+    }
+
+    function drawBall(x = ball.x, y = ball.y, label = '') {
+      ctx.save(); ctx.translate(x,y);
+      ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.arc(0,0,18,Math.PI,0); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI); ctx.fill();
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-18,0); ctx.lineTo(18,0); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      if (label) { ctx.fillStyle = 'white'; ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center'; ctx.fillText(label, 0, 45); }
+      ctx.restore();
+    }
+
+    function movePlayer() {
+      if (keys.ArrowLeft || keys.a) player.x -= player.speed;
+      if (keys.ArrowRight || keys.d) player.x += player.speed;
+      if (keys.ArrowUp || keys.w) player.y -= player.speed;
+      if (keys.ArrowDown || keys.s) player.y += player.speed;
+      player.x = Math.max(25, Math.min(W-25, player.x));
+      player.y = Math.max(90, Math.min(H-25, player.y));
+    }
+
+    function updateThrow() {
+      updatePika();
+      if (ball.thrown) {
+        ball.x += ball.vx; ball.y += ball.vy; ball.vy += .18;
+        const d = Math.hypot(ball.x - pika.x, ball.y - pika.y);
+        if (d < 52) miniSuccess(90);
+        if (ball.x < -80 || ball.x > W + 80 || ball.y > H + 80) miniFail('Top kaçtı! Pikaçu güldü ve uzaklaştı.');
+      }
+    }
+
+    function drawThrow() {
+      drawPika();
+      drawBall();
+      if (drag.active) {
+        ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 3; ctx.setLineDash([8,8]);
+        ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(drag.x, drag.y); ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+
+    function updateDodge() {
+      timer++;
+      movePlayer();
+      if (timer % 34 === 0) thunder.push({ x: Math.random() * W, y: -30, w: 22 + Math.random()*20, h: 85, speed: 7 + Math.random()*3 });
+      thunder.forEach(t => t.y += t.speed);
+      thunder = thunder.filter(t => t.y < H + 120);
+      for (const t of thunder) {
+        if (Math.abs(player.x - t.x) < t.w && Math.abs(player.y - t.y) < t.h) return miniFail('Yıldırım çarptı! Bir can gitti.');
+      }
+      if (timer > 60 * 12) miniSuccess(80);
+    }
+
+    function drawDodge() {
+      drawPika();
+      ctx.fillStyle = '#60a5fa';
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#facc15';
+      for (const t of thunder) {
+        ctx.beginPath();
+        ctx.moveTo(t.x, t.y); ctx.lineTo(t.x - 16, t.y + 34); ctx.lineTo(t.x + 6, t.y + 34); ctx.lineTo(t.x - 10, t.y + 82); ctx.lineTo(t.x + 28, t.y + 22); ctx.lineTo(t.x + 4, t.y + 22);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'white'; ctx.font = 'bold 20px Arial'; ctx.textAlign = 'center';
+      ctx.fillText('Kalan süre: ' + Math.max(0, Math.ceil(12 - timer/60)), W/2, 82);
+    }
+
+    function updateChoose() {
+      updatePika();
+      captureMeter += captureDir * .018;
+      if (captureMeter >= 1 || captureMeter <= 0) captureDir *= -1;
+    }
+
+    function drawChoose() {
+      drawPika();
+      drawBall(W/2 - 160, H/2 + 70, 'Normal');
+      drawBall(W/2, H/2 + 70, 'Süper');
+      drawBall(W/2 + 160, H/2 + 70, 'Ultra');
+      const barW = Math.min(520, W - 40);
+      const x = W/2 - barW/2;
+      const y = H/2 - 30;
+      ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x,y,barW,28);
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(x + barW*.42, y, barW*.16, 28);
+      ctx.fillStyle = 'white'; ctx.fillRect(x + captureMeter*barW - 4, y - 9, 8, 46);
+      ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center'; ctx.fillText('Yeşildeyken BOŞLUK!', W/2, y - 22);
+    }
+
+    function updateMemory() {
+      timer++;
+      if (timer > 120) showPikachuBox = false;
+    }
+
+    function drawMemory() {
+      ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'white';
+      ctx.fillText(showPikachuBox ? 'Pikaçu’nun yerini ezberle!' : 'Şimdi doğru kutuya tıkla!', W/2, H/2 - 140);
+      for (let i = 0; i < 3; i++) {
+        const x = W/2 - 170 + i * 170;
+        const y = H/2;
+        ctx.fillStyle = 'rgba(255,255,255,.14)';
+        ctx.fillRect(x - 55, y - 45, 110, 90);
+        ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; ctx.strokeRect(x - 55, y - 45, 110, 90);
+        ctx.fillStyle = 'white'; ctx.fillText('Kutu ' + (i+1), x, y + 75);
+        if (showPikachuBox && i === pikachuBox) {
+          pika.x = x; pika.y = y - 75; drawPika();
+        }
+      }
+    }
+
+    function updateReaction() {
+      timer++;
+      captureMeter += captureDir * .012;
+      if (captureMeter >= 1 || captureMeter <= 0) captureDir *= -1;
+      updatePika();
+      if (timer > 60 * 8) miniFail('Geç kaldın! Pikaçu ışığı söndürüp kaçtı.');
+    }
+
+    function drawReaction() {
+      drawPika();
+      const glowReady = captureMeter > .46 && captureMeter < .54;
+      ctx.save();
+      ctx.globalAlpha = glowReady ? .45 : .12;
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(pika.x, pika.y, 120, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'white'; ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center';
+      ctx.fillText(glowReady ? 'ŞİMDİ BOŞLUK!' : 'Işığı bekle...', W/2, 92);
+      const barW = Math.min(420, W - 60);
+      const x = W/2 - barW/2;
+      const y = H - 90;
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x, y, barW, 20);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(x + barW*.46, y, barW*.08, 20);
+      ctx.fillStyle = 'white'; ctx.fillRect(x + captureMeter*barW - 4, y - 8, 8, 36);
+    }
+
+    function updateShadow() {
+      timer++;
+      if (timer > 60 * 10) miniFail('Süre bitti! Gölge kayboldu.');
+    }
+
+    function drawShadow() {
+      ctx.fillStyle = 'rgba(0,0,0,.62)';
+      ctx.fillRect(0,0,W,H);
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,230,0,.45)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = 'rgba(255,217,46,.22)';
+      ctx.beginPath(); ctx.arc(pika.x, pika.y, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'white'; ctx.font = 'bold 23px Arial'; ctx.textAlign = 'center';
+      ctx.fillText('Gölgeyi bul ve tıkla! Süre: ' + Math.max(0, Math.ceil(10 - timer/60)), W/2, 92);
+    }
+
+    function updateCollect() {
+      timer++;
+      movePlayer();
+      for (const s of stars) {
+        if (!s.got && Math.hypot(player.x - s.x, player.y - s.y) < 34) {
+          s.got = true;
+          score += 10;
+        }
+      }
+      if (stars.every(s => s.got)) miniSuccess(80);
+      if (timer > 60 * 14) miniFail('Süre bitti! Yıldızlar kayboldu.');
+    }
+
+    function drawCollect() {
+      ctx.fillStyle = '#60a5fa';
+      ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#facc15';
+      for (const s of stars) {
+        if (!s.got) {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = 'white'; ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center';
+      const left = stars.filter(s => !s.got).length;
+      ctx.fillText('Kalan yıldız: ' + left + ' | Süre: ' + Math.max(0, Math.ceil(14 - timer/60)), W/2, 92);
+    }
+
+    function update() {
+      if (!gameOn) return;
+      if (mode === 'throw') updateThrow();
+      if (mode === 'dodge') updateDodge();
+      if (mode === 'choose') updateChoose();
+      if (mode === 'memory') updateMemory();
+      if (mode === 'reaction') updateReaction();
+      if (mode === 'shadow') updateShadow();
+      if (mode === 'collect') updateCollect();
+      updateUI();
+    }
+
+    function draw() {
+      drawBackground();
+      if (mode === 'throw') drawThrow();
+      if (mode === 'dodge') drawDodge();
+      if (mode === 'choose') drawChoose();
+      if (mode === 'memory') drawMemory();
+      if (mode === 'reaction') drawReaction();
+      if (mode === 'shadow') drawShadow();
+      if (mode === 'collect') drawCollect();
+      requestAnimationFrame(loop);
+    }
+
+    function loop() { update(); draw(); }
+    loop();
+
+    canvas.addEventListener('mousedown', e => {
+      if (mode !== 'throw' || ball.thrown) return;
+      if (Math.hypot(e.clientX - ball.x, e.clientY - ball.y) < 55) {
+        drag.active = true; drag.x = e.clientX; drag.y = e.clientY;
+      }
+    });
+    canvas.addEventListener('mousemove', e => {
+      if (!drag.active) return;
+      drag.x = e.clientX; drag.y = e.clientY;
+    });
+    canvas.addEventListener('mouseup', e => {
+      if (!drag.active) return;
+      drag.active = false;
+      ball.vx = (ball.x - e.clientX) * .13;
+      ball.vy = (ball.y - e.clientY) * .13;
+      ball.thrown = true;
+      message.textContent = 'Top fırladı!';
+    });
+
+    canvas.addEventListener('click', e => {
+      if (mode === 'shadow') {
+        const d = Math.hypot(e.clientX - pika.x, e.clientY - pika.y);
+        if (d < 55) miniSuccess(85);
+        else miniFail('Orada değilmiş! Pikaçu başka gölgede saklanmış.');
+        return;
+      }
+
+      if (mode !== 'memory' || showPikachuBox) return;
+      for (let i = 0; i < 3; i++) {
+        const x = W/2 - 170 + i * 170;
+        const y = H/2;
+        if (e.clientX > x - 55 && e.clientX < x + 55 && e.clientY > y - 45 && e.clientY < y + 45) {
+          if (i === pikachuBox) miniSuccess(80);
+          else miniFail('Yanlış kutu! Pikaçu diğer kutudan çıktı.');
+        }
+      }
+    });
+
+    window.addEventListener('keydown', e => {
+      keys[e.key] = true;
+      if (mode === 'choose' && e.code === 'Space') {
+        if (captureMeter > .42 && captureMeter < .58) miniSuccess(80);
+        else miniFail('Yanlış zamanda bastın! Top sallandı ama açıldı.');
+      }
+      if (mode === 'reaction' && e.code === 'Space') {
+        if (captureMeter > .46 && captureMeter < .54) miniSuccess(85);
+        else miniFail('Erken bastın! Pikaçu ışığı fark edip kaçtı.');
+      }
+    });
+    window.addEventListener('keyup', e => keys[e.key] = false);
+  </script>
+</body>
+</html>
